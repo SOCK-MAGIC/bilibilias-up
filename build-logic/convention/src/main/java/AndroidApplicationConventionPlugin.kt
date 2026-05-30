@@ -17,9 +17,11 @@
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import com.imcys.bilibilias.buildlogic.configureKotlinAndroid
+import com.imcys.bilibilias.buildlogic.libs
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
+import org.gradle.kotlin.dsl.dependencies
 
 class AndroidApplicationConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
@@ -27,16 +29,29 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
 
             with(pluginManager) {
                 apply("com.android.application")
-                apply("org.jetbrains.kotlin.android")
                 apply("org.jetbrains.kotlin.plugin.compose")
             }
 
             extensions.configure<ApplicationExtension> {
                 configureKotlinAndroid(this)
-                defaultConfig.targetSdk = 36
+                defaultConfig.targetSdk = libs.findVersion("androidTargetSdk").get().requiredVersion.toInt()
+
             }
             extensions.configure<ApplicationAndroidComponentsExtension> {
 
+            }
+
+            dependencies {
+                "testImplementation"(libs.findLibrary("junit4").get())
+                "testImplementation"(libs.findLibrary("kotlinx-coroutines-test").get())
+                "testImplementation"(libs.findLibrary("turbine").get())
+                "testImplementation"(libs.findLibrary("truth").get())
+
+                "androidTestImplementation"(libs.findLibrary("androidx-test-core-ktx").get())
+                "androidTestImplementation"(libs.findLibrary("androidx-test-ext-junit-ktx").get())
+                "androidTestImplementation"(libs.findLibrary("androidx-test-runner").get())
+                "androidTestImplementation"(libs.findLibrary("androidx-test-rules").get())
+                "androidTestImplementation"(libs.findLibrary("espresso-core").get())
             }
         }
     }

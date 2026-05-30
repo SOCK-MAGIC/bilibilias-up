@@ -1,5 +1,6 @@
 package com.imcys.bilibilias.data.repository
 
+import com.imcys.bilibilias.common.data.value.BiliImageURL
 import com.imcys.bilibilias.data.model.BILISpaceArchiveModel
 import com.imcys.bilibilias.data.model.BILIUserStatModel
 import com.imcys.bilibilias.data.model.user.BILIUserHistoryPlayModel
@@ -13,6 +14,7 @@ import com.imcys.bilibilias.network.model.user.BILIUserVideoLikeInfo
 import com.imcys.bilibilias.network.service.BILIBILITVAPIService
 import com.imcys.bilibilias.network.service.BILIBILIWebAPIService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
@@ -87,7 +89,7 @@ class UserInfoRepository(
                                     play = it.play,
                                     description = it.description,
                                     seasonId = it.seasonId,
-                                    pic = it.pic,
+                                    pic = BiliImageURL(it.pic),
                                     attribute = it.attribute,
                                     length = it.length,
                                     comment = it.comment,
@@ -119,7 +121,7 @@ class UserInfoRepository(
                                     play = it.play,
                                     description = it.description,
                                     seasonId = it.seasonId,
-                                    pic = it.pic,
+                                    pic = BiliImageURL(it.pic),
                                     attribute = it.attribute,
                                     length = it.length,
                                     comment = it.comment,
@@ -179,7 +181,7 @@ class UserInfoRepository(
                 BILIUserHistoryPlayModel(
                     longTitle = info.longTitle,
                     title = info.title,
-                    cover = info.cover,
+                    cover = BiliImageURL(info.cover),
                     history = info.history,
                     showTitle = info.showTitle,
                     duration = info.duration,

@@ -1,3 +1,4 @@
+import com.android.build.api.variant.BuildConfigField
 import com.imcys.bilibilias.buildlogic.BILIBILIASBuildType
 
 plugins {
@@ -9,26 +10,43 @@ plugins {
     alias(libs.plugins.firebase.perf)
     alias(libs.plugins.kotlin.plugin.serialization)
     alias { libs.plugins.kotlin.parcelize }
+    alias(libs.plugins.ksp)
 }
 val enabledPlayAppMode: String by project
 val enabledAnalytics: String by project
-val baiduStatId: String = project.findProperty("as.baidu.stat.id")?.toString() ?: ""
+fun Project.optionalStringProperty(name: String): String = findProperty(name)?.toString() ?: ""
+val baiduStatId: String = project.optionalStringProperty("as.baidu.stat.id")
+val githubOrg: String = project.optionalStringProperty("as.github.org")
+val githubRepository: String = project.optionalStringProperty("as.github.repository")
+val gitCommitHash: String = providers.exec {
+    commandLine("git", "rev-parse", "--short", "HEAD")
+}.standardOutput.asText.get().trim()
+val isDebugBuild = gradle.startParameter.taskNames.any { taskName ->
+    taskName.contains("debug", ignoreCase = true)
+}
 
 android {
     namespace = "com.imcys.bilibilias"
 
     defaultConfig {
-        targetSdk = 36
         applicationId = "com.imcys.bilibilias"
-        versionCode = 315
-        versionName = "3.1.5"
+        versionCode = 320
+        versionName = "320"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["BAIDU_STAT_ID"] = baiduStatId
         buildConfigField("String", "BAIDU_STAT_ID", """"$baiduStatId"""".trimIndent())
+        buildConfigField("String", "GIT_COMMIT_HASH", """"$gitCommitHash"""".trimIndent())
+        buildConfigField("String","GITHUB_ORG",""""$githubOrg"""".trimIndent())
+        buildConfigField("String","GITHUB_REPOSITORY",""""$githubRepository"""".trimIndent())
         ndk {
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a","x86_64")
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
         }
     }
+
+    lint {
+        disable += "Instantiatable"
+    }
+
     signingConfigs {
         create("BILIBILIASSigningConfig") {
             enableV3Signing = true
@@ -79,7 +97,6 @@ android {
             buildConfigField("boolean", "ENABLED_PLAY_APP_MODE", enabledPlayAppMode)
             signingConfig = signingConfigs.getByName("BILIBILIASSigningConfig")
             resValue("string", "app_channel", "Beta")
-
         }
     }
 
@@ -102,65 +119,66 @@ android {
         }
 
     }
+
+    splits {
+        abi {
+            isEnable = !isDebugBuild  // debug 时禁用，release 时启用
+            reset()
+            include("armeabi-v7a", "arm64-v8a", "x86_64")
+            isUniversalApk = true
+        }
+    }
+
     buildFeatures {
         buildConfig = true
         compose = true
-    }
-
-    kotlin {
-        compilerOptions {
-            freeCompilerArgs.add("-XXLanguage:+ExplicitBackingFields")
-        }
-    }
-
-    if (!enabledPlayAppMode.toBoolean() && enabledAnalytics.toBoolean()) {
-        /**
-         * 百度统计静态清单合并
-         */
-        androidComponents {
-            onVariants { variant ->
-                variant.sources.manifests.addStaticManifestFile("src/baidu/AndroidManifest.xml")
-            }
-        }
+        resValues = true
     }
 
 }
+if (!enabledPlayAppMode.toBoolean() && enabledAnalytics.toBoolean()) {
+    /**
+     * 百度统计静态清单合并
+     */
+    androidComponents {
+        onVariants { variant ->
+            variant.sources.manifests.addStaticManifestFile("src/baidu/AndroidManifest.xml")
+        }
+    }
+}
 
 dependencies {
-    implementation(project(":core:common"))
-    implementation(project(":core:data"))
+    implementation(project(":shared"))
 
-    // ffmpeg 第三方库
-    implementation(libs.ffmpeg.command)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.ffmpeg.kit.x6kb)
 
     // Firebase 选配
     firebaseDependencies(enabledAnalytics.toBoolean())
 
-    // 彩带
-    implementation(libs.konfetti.compose)
-    // 高斯模糊
-    implementation(libs.compose.cloudy)
-
-    // 分页
-    implementation(libs.paging.compose)
-
-    implementation(libs.device.compat)
     implementation(libs.androidx.documentfile)
 
     // Google Play 选配
-    val googlePlayLibs = listOf(
-        libs.play.app.update.kts,
-        libs.play.app.review.kts
-    )
-    googlePlayLibs.forEach {
-        if (enabledPlayAppMode.toBoolean()) {
-            implementation(it)
-        } else {
-            compileOnly(it)
-        }
-    }
+    googlePlayDependencies(enabledPlayAppMode.toBoolean())
 
     // 百度统计
+    baiduStatDependencies()
+
+    // Native MCP
+    implementation(libs.appfunctions)
+    implementation(libs.appfunctions.service)
+    ksp(libs.appfunctions.compiler)
+
+    // 预览工具
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.ui.test.junit4)
+    debugImplementation(libs.androidx.ui.tooling)
+    debugImplementation(libs.androidx.ui.test.manifest)
+
+}
+
+// 百度统计依赖配置
+fun DependencyHandlerScope.baiduStatDependencies() {
     val baiduJar = fileTree("libs") { include("Baidu_Mtj_android_*.jar") }
     if (!baiduJar.isEmpty) {
         if (enabledAnalytics.toBoolean() && !enabledPlayAppMode.toBoolean()) {
@@ -169,22 +187,23 @@ dependencies {
             compileOnly(baiduJar)
         }
     }
-
-    // Shizuku
-    implementation(libs.shizuku.api)
-    implementation(libs.shizuku.provider)
-
-    // xposed
-    //    compileOnly(libs.xposed.api)
-
-
-    // 预览工具
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    debugImplementation(libs.androidx.ui.tooling)
-    debugImplementation(libs.androidx.ui.test.manifest)
-
-
 }
+
+// Google Play 依赖配置
+fun DependencyHandlerScope.googlePlayDependencies(enabled: Boolean) {
+    val googlePlayLibs = listOf(
+        libs.play.app.update.ktx,
+        libs.play.app.review.ktx
+    )
+    googlePlayLibs.forEach {
+        if (enabled) {
+            implementation(it)
+        } else {
+            compileOnly(it)
+        }
+    }
+}
+
 
 // Firebase 依赖配置
 fun DependencyHandlerScope.firebaseDependencies(enabled: Boolean) {

@@ -23,6 +23,8 @@ dependencies {
     compileOnly(libs.android.gradlePlugin)
     compileOnly(libs.android.tools.common)
     compileOnly(libs.compose.gradlePlugin)
+    compileOnly(libs.compose.multiplatform.gradlePlugin)
+    compileOnly(libs.kotlin.gradlePlugin)
 }
 
 tasks {
@@ -38,6 +40,7 @@ gradlePlugin {
             id = libs.plugins.bilibilias.android.application.get().pluginId
             implementationClass = "AndroidApplicationConventionPlugin"
         }
+
         register("androidLibrary") {
             id = libs.plugins.bilibilias.android.library.get().pluginId
             implementationClass = "AndroidLibraryConventionPlugin"
@@ -46,6 +49,12 @@ gradlePlugin {
         register("koin") {
             id = libs.plugins.bilibilias.android.koin.get().pluginId
             implementationClass = "KoinConventionPlugin"
+            version = "unspecified"
+        }
+
+        register("multiplatformKoin") {
+            id = libs.plugins.bilibilias.multiplatform.koin.get().pluginId
+            implementationClass = "MultiplatformKoinConventionPlugin"
             version = "unspecified"
         }
 
@@ -58,6 +67,18 @@ gradlePlugin {
         register("baiduJar"){
             id = libs.plugins.bilibilias.baidu.jar.get().pluginId
             implementationClass = "BaiduJarDownloadConventionPlugin"
+            version = "unspecified"
+        }
+
+        register("jvmLibrary"){
+            id = libs.plugins.bilibilias.jvm.library.get().pluginId
+            implementationClass = "JvmLibraryConventionPlugin"
+            version = "unspecified"
+        }
+
+        register("multiplatformLibrary") {
+            id = libs.plugins.bilibilias.multiplatform.library.get().pluginId
+            implementationClass = "MultiplatformLibraryConventionPlugin"
             version = "unspecified"
         }
 
